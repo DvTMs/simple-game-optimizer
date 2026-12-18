@@ -1,0 +1,77 @@
+{
+  "profiles": [
+    {
+      "id": "fortnite",
+      "name": "Fortnite",
+      "engine": "Unreal Engine 5",
+      "executable": "FortniteClient-Win64-Shipping.exe",
+      "launcher": "Epic Games",
+      "summary": "Prioritizes minimal render latency, stable 1% lows in stacked endgames, and zero visual clutter.",
+      "recommended_renderer": "Performance Mode (Competitive) or DirectX 12 (High-End GPUs + Reflex)",
+      "launch_options": "-USEALLAVAILABLECORES -NOSPLASH -PREFERREDPROCESSOR 4",
+      "settings": [
+        {"setting": "Rendering Mode", "recommended": "Performance (Lower Graphical Fidelity) or DX12", "reason": "Performance Mode minimizes CPU draw calls; DX12 offers better multi-core scaling on RTX 30/40/RX 7000+."},
+        {"setting": "NVIDIA Reflex Low Latency", "recommended": "On + Boost", "reason": "Eliminates render queue latency and keeps GPU clocks boosted during low-load scenes."},
+        {"setting": "View Distance", "recommended": "Near or Medium", "reason": "Reduces object pop-in CPU overhead without hiding players."},
+        {"setting": "Shadows", "recommended": "Off", "reason": "Massive FPS gain (+15-25%) and clearer enemy visibility."},
+        {"setting": "Textures", "recommended": "Low or Medium", "reason": "Keeps VRAM usage lean and prevents texture streaming stutters."},
+        {"setting": "Effects & Post Processing", "recommended": "Low", "reason": "Removes bloom/blur and keeps frame times flat during explosions."},
+        {"setting": "Meshes (Performance Mode)", "recommended": "Low", "reason": "Simplifies build geometry for faster frame pacing in endgame."},
+        {"setting": "V-Sync & Motion Blur", "recommended": "Off", "reason": "Removes frame buffering input lag and camera smear."},
+        {"setting": "Frame Rate Limit", "recommended": "Match or 1 step above Monitor Hz (e.g. 240 FPS)", "reason": "Prevents CPU/GPU thermal throttling and keeps 1% lows consistent."}
+      ],
+      "tips": [
+        "Disable 'Cosmetic Streaming' / pre-download streamed assets in Epic Games Launcher -> Fortnite Options to stop mid-match network hitching.",
+        "Use the built-in Stretched Resolution Helper below to safely test 1720x1080 or 1680x1050 with automatic INI backup."
+      ]
+    },
+    {
+      "id": "apex_legends",
+      "name": "Apex Legends",
+      "engine": "Source Engine (Modified)",
+      "executable": "r5apex.exe",
+      "launcher": "Steam / EA App",
+      "summary": "Eliminates Source engine frame-pacing spikes, maximizes visibility, and locks frametimes below engine cap.",
+      "recommended_renderer": "DirectX 12 (DX12 Beta / Default) or DX11 with Reflex",
+      "launch_options": "+fps_max 190 -novid -dev -high +exec autoexec.cfg",
+      "autoexec_cfg": "// Apex Legends Competitive Autoexec\nfps_max 190\nmat_letterbox_aspect_goal 0\nmat_letterbox_aspect_threshold 0\nm_rawinput \"1\"\nm_acceleration \"0\"\nr_lod_switch_scale \"0.6\"\ncl_ragdoll_collide \"0\"\nmat_disable_bloom \"1\"\nstream_drop_unused \"1\"\n",
+      "settings": [
+        {"setting": "NVIDIA Reflex", "recommended": "Enabled + Boost", "reason": "Reduces click-to-photon latency significantly in gunfights."},
+        {"setting": "Texture Streaming Budget", "recommended": "None or Low (2-3 GB) on 8GB cards; Medium on 12GB+", "reason": "Oversized streaming budgets cause micro-stutters when rotating quickly."},
+        {"setting": "Anti-Aliasing", "recommended": "None (TSAA Off)", "reason": "Eliminates temporal blur and sharpens distant targets."},
+        {"setting": "Ambient Occlusion Quality", "recommended": "Disabled", "reason": "High GPU cost with zero competitive benefit."},
+        {"setting": "Sun Shadow Coverage & Detail", "recommended": "Low", "reason": "Avoids heavy shadow map updates during dropship and open fights."},
+        {"setting": "Spot Shadow Detail", "recommended": "Disabled", "reason": "Frees VRAM and stops dynamic light frame drops."},
+        {"setting": "Volumetric Lighting", "recommended": "Disabled", "reason": "Removes distracting fog rays and boosts FPS."},
+        {"setting": "Model & Effects Detail", "recommended": "Low", "reason": "Keeps gunfight particle effects clean and FPS locked."}
+      ],
+      "tips": [
+        "Keep fps_max capped at or below 190-240 FPS; Source engine physics/mouse input can hitch above ~280-300 FPS.",
+        "Place autoexec.cfg in <Apex Install Dir>\\cfg\\autoexec.cfg and add +exec autoexec.cfg to Steam/EA launch options."
+      ]
+    },
+    {
+      "id": "gta",
+      "name": "GTA V / Enhanced / Future Titles",
+      "engine": "RAGE Engine",
+      "executable": "GTA5.exe",
+      "launcher": "Rockstar Games Launcher / Steam / Epic",
+      "summary": "Balances RAGE engine CPU draw-call limits, avoids the 188 FPS engine stutter ceiling, and eliminates heavy MSAA/Grass bottlenecks.",
+      "recommended_renderer": "DirectX 11 (Legacy) / DirectX 12 (Enhanced)",
+      "launch_options": "-high -ignoreDifferentVideoCard",
+      "settings": [
+        {"setting": "Frame Rate Cap", "recommended": "144 - 165 FPS (Never exceed ~180 FPS in GTA V Legacy)", "reason": "GTA V's RAGE engine exhibits severe physics/frame-time stutters above ~187 FPS."},
+        {"setting": "MSAA & Reflection MSAA", "recommended": "Off", "reason": "MSAA is the #1 FPS killer in RAGE titles; use FXAA or DLSS/FSR instead."},
+        {"setting": "Grass Quality", "recommended": "Normal / High (Avoid Very High/Ultra)", "reason": "Ultra grass tanks 1% lows dramatically in rural areas."},
+        {"setting": "Extended Distance Scaling & Shadows", "recommended": "0% - 25% (Low)", "reason": "Exponentially increases CPU draw calls and causes frame drops in dense cities."},
+        {"setting": "Population Density & Variety", "recommended": "50% - 70% for smooth 1% lows", "reason": "Reduces main-thread AI/CPU saturation in online lobbies."},
+        {"setting": "Post FX", "recommended": "Normal or High (Avoid Ultra Depth of Field)", "reason": "Disables heavy bloom/DoF passes while keeping clean visuals."},
+        {"setting": "V-Sync", "recommended": "Off (Use G-Sync/FreeSync + driver cap)", "reason": "Prevents sluggish camera movement and input delay."}
+      ],
+      "tips": [
+        "For GTA V Enhanced & upcoming RAGE titles: enable DLSS/FSR Frame Generation only if base FPS is already 70+ to avoid added input lag.",
+        "Always keep Rockstar Games Launcher whitelisted in the Live Game Booster so Social Club authentication does not drop."
+      ]
+    }
+  ]
+}

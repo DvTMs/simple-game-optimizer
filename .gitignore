@@ -1,0 +1,22 @@
+# Python & virtual environment
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+*$py.class
+*.egg-info/
+.pytest_cache/
+
+# Runtime backups & user-specific local state
+backups/*
+!backups/.gitkeep
+data/bios_checklist.json
+data/custom_games.json
+*.tmp
+*.bak
+
+# IDE / OS junk
+.vscode/
+.idea/
+.DS_Store
+Thumbs.db
