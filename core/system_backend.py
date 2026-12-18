@@ -137,15 +137,21 @@ class SystemBackend:
     def relaunch_as_admin(script_path: str | None = None) -> bool:
         """Request UAC elevation and launch a new elevated instance."""
         try:
-            target = script_path or os.path.abspath(sys.argv[0])
-            exe = sys.executable
-            if exe.lower().endswith("python.exe"):
-                pyw = exe[:-10] + "pythonw.exe"
-                if os.path.exists(pyw):
-                    exe = pyw
-            workdir = os.path.dirname(target) or os.getcwd()
+            if getattr(sys, "frozen", False):
+                exe = sys.executable
+                params = ""
+                workdir = os.path.dirname(exe) or os.getcwd()
+            else:
+                target = script_path or os.path.abspath(sys.argv[0])
+                exe = sys.executable
+                if exe.lower().endswith("python.exe"):
+                    pyw = exe[:-10] + "pythonw.exe"
+                    if os.path.exists(pyw):
+                        exe = pyw
+                params = f'"{target}"'
+                workdir = os.path.dirname(target) or os.getcwd()
             rc = ctypes.windll.shell32.ShellExecuteW(
-                None, "runas", exe, f'"{target}"', workdir, 1
+                None, "runas", exe, params, workdir, 1
             )
             return int(rc) > 32
         except Exception:

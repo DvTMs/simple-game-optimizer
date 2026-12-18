@@ -51,6 +51,12 @@ windows-game-optimizer/
 
 ## Running the App
 
+### Option 1 — Portable Download (No Python Required)
+1. Go to the GitHub **[Releases](../../releases)** page and download **`SimpleGameOptimizer-v1.0.0-Windows-Portable.zip`**.
+2. Extract the `.zip` folder anywhere on your PC.
+3. Run **`SimpleGameOptimizer.exe`** (automatically prompts for Administrator UAC so all system, power, NIC, and Restore Point tweaks work).
+
+### Option 2 — Run from Source
 1. Double-click **`Launch Game Optimizer.bat`** (automatically creates `.venv` if needed and requests Administrator privileges via UAC).
 2. Or run manually from an elevated terminal:
    ```powershell

@@ -7,6 +7,7 @@ import os
 import re
 import shutil
 import subprocess
+import sys
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -280,10 +281,17 @@ class GameProfileManager:
         self.manager.register_extra_undo("Custom Game Priorities", self.revert_all_custom_priorities)
 
     def load_profiles(self) -> list[dict[str, Any]]:
-        if not self.profiles_file.exists():
+        target = self.profiles_file
+        if not target.exists():
+            meipass = getattr(sys, "_MEIPASS", None)
+            if meipass:
+                fallback = Path(meipass) / "data" / "game_profiles.json"
+                if fallback.exists():
+                    target = fallback
+        if not target.exists():
             return []
         try:
-            raw = json.loads(self.profiles_file.read_text(encoding="utf-8"))
+            raw = json.loads(target.read_text(encoding="utf-8"))
             return list(raw.get("profiles") or [])
         except (OSError, json.JSONDecodeError):
             return []

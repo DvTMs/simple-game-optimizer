@@ -20,7 +20,10 @@ def main() -> int:
     app.setApplicationName("Windows Game Optimizer")
     app.setStyleSheet(DARK_QSS)
 
-    base_dir = Path(__file__).resolve().parent
+    if getattr(sys, "frozen", False):
+        base_dir = Path(sys.executable).resolve().parent
+    else:
+        base_dir = Path(__file__).resolve().parent
     window = MainWindow(base_dir=base_dir, auto_refresh=True)
     window.show()
     return app.exec()

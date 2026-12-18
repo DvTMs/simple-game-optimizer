@@ -20,3 +20,9 @@ data/custom_games.json
 .idea/
 .DS_Store
 Thumbs.db
+
+# PyInstaller build & release artifacts
+build/
+dist/
+release/
+*.spec
