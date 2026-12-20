@@ -28,9 +28,10 @@ windows-game-optimizer/
 │   ├── network_tweaks.py         # NIC EEE/Power Saving, Nagle TCPNoDelay, DNS presets
 │   ├── gpu_module.py             # WMI/Registry GPU & ReBAR/SAM detection, NVIDIA DRS & AMD
 │   ├── bios_module.py            # Firmware/UEFI inspection, brand-aware BIOS guides & UEFI reboot
+│   ├── theme_manager.py          # 8 theme presets, customizer state, JSON persistence & import/export
 │   └── game_booster.py           # Live process booster, Fortnite INI helper & Custom .exe
 ├── ui/
-│   ├── theme.py                  # Dark gaming QSS theme, ToggleSwitch, RiskBadge, TweakCard
+│   ├── theme.py                  # Dynamic QSS builder, live-retheming ToggleSwitch, Badge & TweakCard
 │   ├── workers.py                # Non-blocking QThread workers
 │   ├── dialogs.py                # Restore Point prompt, NVCleanstall guide, Custom Game, Logs
 │   ├── main_window.py            # Main dashboard shell, top action bar & navigation
@@ -40,7 +41,8 @@ windows-game-optimizer/
 │       ├── network_page.py       # Active NIC, EEE, Nagle, DNS tools
 │       ├── gpu_page.py           # Auto-detected NVIDIA / AMD optimization tabs
 │       ├── games_page.py         # Live Game Booster & Game Profiles
-│       └── bios_page.py          # BIOS & Firmware diagnostics, guides & checklist
+│       ├── bios_page.py          # BIOS & Firmware diagnostics, guides & checklist
+│       └── appearance_page.py    # Live theme presets, 11 color pickers, geometry & font customizer
 ├── data/
 │   └── game_profiles.json        # Competitive presets for Fortnite, Apex Legends, GTA V/VI
 ├── backups/
@@ -48,6 +50,12 @@ windows-game-optimizer/
 └── tests/
     └── test_core.py              # Isolated unit tests for all core modules
 ```
+
+## Appearance & Live Theme Customizer
+
+- **8 Built-in Presets** (defaults to **Crimson Forge**): `Crimson Forge`, `Emerald Pulse`, `Amethyst Neon`, `Solar Amber`, `Sakura Rose`, `Monochrome Stealth`, `Cyber Lime`, and `Arctic Cyan (Classic)`.
+- **Full Live Customization:** Customize all 11 palette colors (`QColorDialog` or live hex edit), card/button corner radius, border width, accent tint intensity, UI density (`Compact` / `Comfortable` / `Spacious`), font family/size, and toggle switch style (`Pill` / `Rounded Square`) — with zero restart required.
+- **Custom Presets & Portability:** Save/delete your own presets, reset to the base preset, or export/import theme JSON files. Settings persist locally in `data/theme_settings.json` (gitignored).
 
 ## Running the App
 

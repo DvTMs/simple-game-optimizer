@@ -20,8 +20,9 @@ from PyQt6.QtWidgets import (
 
 from core.cleanup_manager import CleanupManager, CleanupReport, ScanInfo, format_bytes
 from core.system_tweaks import StartupEntry, StartupManager
+from core.theme_manager import ThemeConfig
 from core.tweak_registry import TweakManager, TweakState
-from ui.theme import TweakCard, make_section_header
+from ui.theme import TweakCard, density_metrics, get_active_theme, make_section_header
 
 
 class SystemPage(QScrollArea):
@@ -52,9 +53,10 @@ class SystemPage(QScrollArea):
         self.setWidgetResizable(True)
         container = QWidget()
         self.setWidget(container)
-        lay = QVBoxLayout(container)
-        lay.setContentsMargins(24, 20, 24, 24)
-        lay.setSpacing(14)
+        self._root_lay = QVBoxLayout(container)
+        self._root_lay.setContentsMargins(24, 20, 24, 24)
+        self._root_lay.setSpacing(14)
+        lay = self._root_lay
 
         # Group System tweaks by subcategory
         subgroups = [
@@ -100,7 +102,7 @@ class SystemPage(QScrollArea):
             chk = QCheckBox(f"{target.name} — {target.description}")
             chk.setChecked(True)
             size_lbl = QLabel("Not scanned")
-            size_lbl.setStyleSheet("color: #94A3B8; font-weight: 600;")
+            size_lbl.setObjectName("MutedText")
             size_lbl.setMinimumWidth(140)
             size_lbl.setAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             self._cleanup_checks[target.id] = chk
@@ -111,7 +113,7 @@ class SystemPage(QScrollArea):
 
         btn_row = QHBoxLayout()
         self.clean_status_lbl = QLabel("Click 'Scan' to inspect reclaimable space, or 'Clean Selected' directly.")
-        self.clean_status_lbl.setStyleSheet("color: #38BDF8; font-size: 12px;")
+        self.clean_status_lbl.setObjectName("AccentText")
         btn_row.addWidget(self.clean_status_lbl, 1)
 
         scan_btn = QPushButton("Scan Sizes")
@@ -158,6 +160,14 @@ class SystemPage(QScrollArea):
         s_lay.addWidget(self.startup_table)
         lay.addWidget(startup_card)
         lay.addStretch(1)
+
+    def apply_theme(self, cfg: ThemeConfig | None = None) -> None:
+        t = cfg or get_active_theme()
+        m = density_metrics(t.density)
+        self._root_lay.setContentsMargins(m["page_h"], m["page_v"], m["page_h"], m["page_v"])
+        self._root_lay.setSpacing(m["page_gap"])
+        for card in self.cards.values():
+            card.apply_theme(t)
 
     def selected_cleanup_ids(self) -> list[str]:
         return [tid for tid, chk in self._cleanup_checks.items() if chk.isChecked()]

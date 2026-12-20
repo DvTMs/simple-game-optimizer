@@ -29,6 +29,7 @@ from core.gpu_module import GpuInfo, GpuTweaksModule, RebarStatus, pick_primary_
 from core.network_tweaks import NetworkManager
 from core.system_backend import SystemBackend
 from core.system_tweaks import StartupEntry, SystemTweaks
+from core.theme_manager import ThemeConfig, ThemeManager
 from core.tweak_registry import OperationResult, TweakManager
 from ui.dialogs import (
     CustomGameDialog,
@@ -36,13 +37,14 @@ from ui.dialogs import (
     NvCleanstallDialog,
     RestorePointDialog,
 )
+from ui.pages.appearance_page import AppearancePage
 from ui.pages.bios_page import BiosPage
 from ui.pages.dashboard_page import DashboardPage
 from ui.pages.games_page import GamesPage
 from ui.pages.gpu_page import GpuPage
 from ui.pages.network_page import NetworkPage
 from ui.pages.system_page import SystemPage
-from ui.theme import make_badge
+from ui.theme import build_qss, make_badge, set_active_theme
 from ui.workers import WorkerThread
 
 
@@ -68,6 +70,8 @@ class MainWindow(QMainWindow):
             self.backend, self.backup, self.tweak_manager, self.data_dir, self.backup_dir
         )
         self.bios_inspector = BiosInspector(self.backend, self.data_dir)
+        self.theme_manager = ThemeManager(self.data_dir)
+        set_active_theme(self.theme_manager.get_active_theme())
 
         self._workers: list[WorkerThread] = []
         self._restore_prompted = False
@@ -82,6 +86,7 @@ class MainWindow(QMainWindow):
 
         self._build_ui()
         self._wire_signals()
+        self.apply_theme(self.theme_manager.get_active_theme())
 
         self._watch_timer = QTimer(self)
         self._watch_timer.setInterval(4000)
@@ -107,7 +112,7 @@ class MainWindow(QMainWindow):
             msg = QLabel(
                 "Running without Administrator privileges — Power Plan, HKLM Registry, NIC, and System Restore Point actions require elevation."
             )
-            msg.setStyleSheet("color: #FDE68A; font-weight: 600;")
+            msg.setObjectName("WarnBannerText")
             b_lay.addWidget(msg, 1)
             elev_btn = QPushButton("Restart as Administrator")
             elev_btn.setObjectName("WarningBtn")
@@ -123,8 +128,7 @@ class MainWindow(QMainWindow):
         top_lay.setSpacing(10)
 
         brand = QLabel("GAME OPTIMIZER")
-        brand.setFont(QFont("Segoe UI", 13, QFont.Weight.Bold))
-        brand.setStyleSheet("color: #00E5FF; letter-spacing: 1px;")
+        brand.setObjectName("BrandTitle")
         top_lay.addWidget(brand)
         top_lay.addWidget(make_badge("OS-LEVEL ONLY", "safe"))
         top_lay.addStretch(1)
@@ -163,11 +167,12 @@ class MainWindow(QMainWindow):
         self._nav_buttons: list[QPushButton] = []
         nav_labels = [
             "Dashboard",
-            "System & Cleanup",
-            "Network & Latency",
+            "System && Cleanup",
+            "Network && Latency",
             "GPU Optimization",
-            "Booster & Profiles",
-            "BIOS & Firmware",
+            "Booster && Profiles",
+            "BIOS && Firmware",
+            "Appearance && Theme",
         ]
         for idx, label in enumerate(nav_labels):
             btn = QPushButton(label)
@@ -179,7 +184,7 @@ class MainWindow(QMainWindow):
             sb_lay.addWidget(btn)
 
         sb_lay.addStretch(1)
-        logs_btn = QPushButton("Activity Log & Backup")
+        logs_btn = QPushButton("Activity Log && Backup")
         logs_btn.clicked.connect(self._open_logs_dialog)
         sb_lay.addWidget(logs_btn)
 
@@ -194,6 +199,7 @@ class MainWindow(QMainWindow):
         self.gpu_page = GpuPage(self.tweak_manager)
         self.games_page = GamesPage(self.booster, self.profiles_mgr)
         self.bios_page = BiosPage(self.bios_inspector)
+        self.appearance_page = AppearancePage(self.theme_manager)
 
         self.stack.addWidget(self.dashboard_page)
         self.stack.addWidget(self.system_page)
@@ -201,6 +207,7 @@ class MainWindow(QMainWindow):
         self.stack.addWidget(self.gpu_page)
         self.stack.addWidget(self.games_page)
         self.stack.addWidget(self.bios_page)
+        self.stack.addWidget(self.appearance_page)
         body.addWidget(self.stack, 1)
         outer.addLayout(body, 1)
 
@@ -254,6 +261,27 @@ class MainWindow(QMainWindow):
         self.bios_page.refresh_requested.connect(self._refresh_bios_info)
         self.bios_page.reboot_uefi_requested.connect(self._reboot_to_uefi)
         self.bios_page.checklist_changed.connect(self._on_bios_checklist_changed)
+
+        # Appearance & Theme
+        self.appearance_page.theme_changed.connect(self.apply_theme)
+
+    def apply_theme(self, cfg: ThemeConfig) -> None:
+        active = set_active_theme(cfg)
+        app = QApplication.instance()
+        if app is not None:
+            app.setStyleSheet(build_qss(active))
+        for page in (
+            self.dashboard_page,
+            self.system_page,
+            self.network_page,
+            self.gpu_page,
+            self.games_page,
+            self.bios_page,
+            self.appearance_page,
+        ):
+            if hasattr(page, "apply_theme"):
+                page.apply_theme(active)
+        self.repaint()
 
     def switch_page(self, index: int) -> None:
         self.stack.setCurrentIndex(index)

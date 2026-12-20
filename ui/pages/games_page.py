@@ -30,7 +30,8 @@ from core.game_booster import (
     GameBooster,
     GameProfileManager,
 )
-from ui.theme import make_badge, make_section_header
+from core.theme_manager import ThemeConfig
+from ui.theme import density_metrics, get_active_theme, make_badge, make_section_header, status_color
 
 
 class GamesPage(QWidget):
@@ -54,6 +55,7 @@ class GamesPage(QWidget):
         super().__init__(parent)
         self.booster = booster
         self.profiles_mgr = profiles_mgr
+        self._booster_active = False
 
         self._launcher_checks: dict[str, QCheckBox] = {}
         self._bloat_checks: dict[str, QCheckBox] = {}
@@ -87,8 +89,7 @@ class GamesPage(QWidget):
 
         left = QVBoxLayout()
         self.booster_state_lbl = QLabel("Booster State: Idle")
-        self.booster_state_lbl.setFont(QFont("Segoe UI", 12, QFont.Weight.Bold))
-        self.booster_state_lbl.setStyleSheet("color: #38BDF8;")
+        self.booster_state_lbl.setObjectName("AccentText")
         left.addWidget(self.booster_state_lbl)
         left.addWidget(
             QLabel(
@@ -198,13 +199,20 @@ class GamesPage(QWidget):
         targets, launchers, mode, extra_wl = self.current_booster_config()
         self.boost_now_requested.emit(targets, launchers, mode, extra_wl)
 
+    def apply_theme(self, cfg: ThemeConfig | None = None) -> None:
+        t = cfg or get_active_theme()
+        col = status_color("safe", t) if self._booster_active else t.accent_secondary
+        self.booster_state_lbl.setStyleSheet(
+            f"color: {col}; font-size: {t.font_size + 1}px; font-weight: 700;"
+        )
+
     def update_booster_status(self, active: bool, detail: str = "") -> None:
+        self._booster_active = bool(active)
         if active:
             self.booster_state_lbl.setText(f"Booster State: ACTIVE — {detail}" if detail else "Booster State: ACTIVE")
-            self.booster_state_lbl.setStyleSheet("color: #34D399;")
         else:
             self.booster_state_lbl.setText(f"Booster State: Idle ({detail})" if detail else "Booster State: Idle")
-            self.booster_state_lbl.setStyleSheet("color: #38BDF8;")
+        self.apply_theme(get_active_theme())
 
     # ------------------------------------------------------------------
     # Tab 2: Built-in Game Profiles & Custom .exe Priorities
@@ -268,15 +276,14 @@ class GamesPage(QWidget):
 
         header = QHBoxLayout()
         title = QLabel(f"{prof.get('name')}  ({prof.get('engine')})")
-        title.setFont(QFont("Segoe UI", 13, QFont.Weight.Bold))
-        title.setStyleSheet("color: #00E5FF;")
+        title.setObjectName("HeroTitle")
         header.addWidget(title, 1)
         header.addWidget(make_badge(str(prof.get("launcher") or ""), "info"))
         lay.addLayout(header)
 
         summary = QLabel(prof.get("summary", ""))
         summary.setWordWrap(True)
-        summary.setStyleSheet("color: #CBD5E1;")
+        summary.setObjectName("SubText")
         lay.addWidget(summary)
 
         # Launch options copy row
@@ -313,16 +320,15 @@ class GamesPage(QWidget):
         for tip in prof.get("tips") or []:
             t_lbl = QLabel(f"• {tip}")
             t_lbl.setWordWrap(True)
-            t_lbl.setStyleSheet("color: #94A3B8; font-size: 12px;")
+            t_lbl.setObjectName("MutedText")
             lay.addWidget(t_lbl)
 
         # Special Fortnite Stretched Resolution Helper
         if prof.get("id") == "fortnite":
             fn_box = QFrame()
-            fn_box.setStyleSheet(
-                "background-color: #0E1420; border: 1px solid #1F2A40; border-radius: 8px; padding: 6px;"
-            )
+            fn_box.setObjectName("SubBox")
             fn_lay = QHBoxLayout(fn_box)
+            fn_lay.setContentsMargins(12, 8, 12, 8)
             self.fn_res_lbl = QLabel("Fortnite Stretched Resolution Helper (GameUserSettings.ini):")
             fn_lay.addWidget(self.fn_res_lbl, 1)
 

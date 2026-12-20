@@ -18,37 +18,52 @@ from PyQt6.QtWidgets import (
 from core.backup_manager import BackupManager
 from core.gpu_module import GpuInfo, RebarStatus
 from core.system_backend import SystemBackend
+from core.theme_manager import ThemeConfig
 from core.tweak_registry import TweakManager, TweakState
-from ui.theme import make_badge, make_section_header
+from ui.theme import (
+    density_metrics,
+    get_active_theme,
+    make_badge,
+    make_section_header,
+    status_color,
+)
 
 
 class _StatCard(QFrame):
     def __init__(self, title: str, value: str, detail: str = "") -> None:
         super().__init__()
         self.setObjectName("StatCard")
+        self._val_kind = "text"
         lay = QVBoxLayout(self)
         lay.setContentsMargins(16, 14, 16, 14)
         lay.setSpacing(6)
 
         self.title_lbl = QLabel(title.upper())
-        self.title_lbl.setStyleSheet("color: #64748B; font-size: 11px; font-weight: 700; letter-spacing: 0.6px;")
+        self.title_lbl.setObjectName("StatTitle")
         lay.addWidget(self.title_lbl)
 
         self.val_lbl = QLabel(value)
-        self.val_lbl.setFont(QFont("Segoe UI", 14, QFont.Weight.Bold))
-        self.val_lbl.setStyleSheet("color: #F8FAFC;")
         self.val_lbl.setWordWrap(True)
         lay.addWidget(self.val_lbl)
 
         self.detail_lbl = QLabel(detail)
-        self.detail_lbl.setStyleSheet("color: #94A3B8; font-size: 12px;")
+        self.detail_lbl.setObjectName("MutedText")
         self.detail_lbl.setWordWrap(True)
         lay.addWidget(self.detail_lbl)
+        self.apply_theme(get_active_theme())
 
-    def set_data(self, value: str, detail: str, color: str = "#F8FAFC") -> None:
+    def set_data(self, value: str, detail: str, kind: str = "text") -> None:
+        self._val_kind = kind
         self.val_lbl.setText(value)
-        self.val_lbl.setStyleSheet(f"color: {color};")
         self.detail_lbl.setText(detail)
+        self.apply_theme(get_active_theme())
+
+    def apply_theme(self, cfg: ThemeConfig | None = None) -> None:
+        t = cfg or get_active_theme()
+        col = status_color(self._val_kind, t)
+        self.val_lbl.setStyleSheet(
+            f"color: {col}; font-size: {t.font_size + 2}px; font-weight: 700;"
+        )
 
 
 class DashboardPage(QScrollArea):
@@ -75,9 +90,10 @@ class DashboardPage(QScrollArea):
 
         container = QWidget()
         self.setWidget(container)
-        lay = QVBoxLayout(container)
-        lay.setContentsMargins(24, 20, 24, 24)
-        lay.setSpacing(18)
+        self._root_lay = QVBoxLayout(container)
+        self._root_lay.setContentsMargins(24, 20, 24, 24)
+        self._root_lay.setSpacing(18)
+        lay = self._root_lay
 
         # Hero banner
         hero = QFrame()
@@ -88,8 +104,7 @@ class DashboardPage(QScrollArea):
 
         hero_text = QVBoxLayout()
         h_title = QLabel("Windows Game Optimizer — Competitive FPS & Low-Latency Suite")
-        h_title.setFont(QFont("Segoe UI", 16, QFont.Weight.Bold))
-        h_title.setStyleSheet("color: #00E5FF;")
+        h_title.setObjectName("HeroTitle")
         hero_text.addWidget(h_title)
 
         h_sub = QLabel(
@@ -98,7 +113,7 @@ class DashboardPage(QScrollArea):
             "Every change backs up your original Windows state to JSON before modifying."
         )
         h_sub.setWordWrap(True)
-        h_sub.setStyleSheet("color: #CBD5E1; font-size: 12.5px;")
+        h_sub.setObjectName("SubText")
         hero_text.addWidget(h_sub)
         hero_lay.addLayout(hero_text, 1)
 
@@ -200,6 +215,14 @@ class DashboardPage(QScrollArea):
         lay.addWidget(legend)
         lay.addStretch(1)
 
+    def apply_theme(self, cfg: ThemeConfig | None = None) -> None:
+        t = cfg or get_active_theme()
+        m = density_metrics(t.density)
+        self._root_lay.setContentsMargins(m["page_h"], m["page_v"], m["page_h"], m["page_v"])
+        self._root_lay.setSpacing(m["page_gap"] + 2)
+        for card in (self.card_priv, self.card_gpu, self.card_tweaks, self.card_backup):
+            card.apply_theme(t)
+
     def refresh_summary(
         self,
         states: dict[str, TweakState],
@@ -211,13 +234,13 @@ class DashboardPage(QScrollArea):
             self.card_priv.set_data(
                 "Administrator (Elevated)",
                 "Full access to Power Plans, HKLM Registry, NIC, and System Restore.",
-                "#34D399",
+                "safe",
             )
         else:
             self.card_priv.set_data(
                 "Standard User (Limited)",
                 "User-level tweaks work; restart as Administrator for power/NIC/VBS tweaks.",
-                "#FBBF24",
+                "caution",
             )
 
         if primary_gpu:
@@ -226,10 +249,10 @@ class DashboardPage(QScrollArea):
                 f"{primary_gpu.name}",
                 f"Vendor: {primary_gpu.vendor}{vram_txt} | Driver: {primary_gpu.driver_version}\n"
                 f"ReBAR / SAM: {rebar.status} — {rebar.detail}",
-                "#00E5FF" if rebar.status == "Enabled" else "#F8FAFC",
+                "accent" if rebar.status == "Enabled" else "text",
             )
         else:
-            self.card_gpu.set_data("No GPU Detected", rebar.detail, "#FBBF24")
+            self.card_gpu.set_data("No GPU Detected", rebar.detail, "caution")
 
         total = len(states)
         active = sum(1 for s in states.values() if s.enabled)
@@ -237,7 +260,7 @@ class DashboardPage(QScrollArea):
         self.card_tweaks.set_data(
             f"{active} / {total} Tweaks Active",
             f"{tracked} category/tweak backup entry(ies) currently stored for Undo All.",
-            "#34D399" if active else "#F8FAFC",
+            "safe" if active else "text",
         )
 
         rp = self.backup.get_last_restore_point()
@@ -245,11 +268,11 @@ class DashboardPage(QScrollArea):
             self.card_backup.set_data(
                 "Restore Point Recorded",
                 f"{rp.get('description')}\nCreated: {rp.get('timestamp')}",
-                "#34D399",
+                "safe",
             )
         else:
             self.card_backup.set_data(
                 "No Restore Point Recorded Yet",
                 "You will be prompted automatically before your first tweak, or click 'Create Restore Point'.",
-                "#FBBF24",
+                "caution",
             )

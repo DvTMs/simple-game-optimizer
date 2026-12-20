@@ -25,7 +25,14 @@ from core.bios_module import (
     BiosSystemInfo,
 )
 from core.gpu_module import RebarStatus
-from ui.theme import make_badge, make_section_header
+from core.theme_manager import ThemeConfig, mix_hex
+from ui.theme import (
+    density_metrics,
+    get_active_theme,
+    make_badge,
+    make_section_header,
+    status_color,
+)
 
 
 class BiosSettingCard(QFrame):
@@ -37,19 +44,22 @@ class BiosSettingCard(QFrame):
         super().__init__(parent)
         self.guide = guide
         self._brand = "Generic"
+        self._live_text = (
+            "Detected: Checking..." if guide.live_status_key else "Firmware Setting (Verify inside BIOS)"
+        )
+        self._live_kind = "muted"
         self.setObjectName("TweakCard")
 
-        root = QVBoxLayout(self)
-        root.setContentsMargins(16, 14, 16, 14)
-        root.setSpacing(8)
+        self._root_lay = QVBoxLayout(self)
+        self._root_lay.setContentsMargins(16, 14, 16, 14)
+        self._root_lay.setSpacing(8)
 
         # Header row
         header = QHBoxLayout()
         header.setSpacing(8)
 
         title_lbl = QLabel(guide.name)
-        title_lbl.setFont(QFont("Segoe UI", 11, QFont.Weight.Bold))
-        title_lbl.setStyleSheet("color: #F1F5F9;")
+        title_lbl.setObjectName("CardTitle")
         title_lbl.setWordWrap(True)
         header.addWidget(title_lbl, 1)
 
@@ -61,22 +71,19 @@ class BiosSettingCard(QFrame):
         self.chk_verified.setChecked(checked)
         self.chk_verified.toggled.connect(lambda val: self.checklist_toggled.emit(self.guide.id, val))
         header.addWidget(self.chk_verified)
-        root.addLayout(header)
+        self._root_lay.addLayout(header)
 
         # Summary
         desc = QLabel(guide.summary)
-        desc.setStyleSheet("color: #94A3B8; font-size: 12.5px;")
+        desc.setObjectName("MutedText")
         desc.setWordWrap(True)
-        root.addWidget(desc)
+        self._root_lay.addWidget(desc)
 
         # Footer: live detected state + Details toggle
         footer = QHBoxLayout()
         footer.setSpacing(10)
 
-        self.live_lbl = QLabel(
-            "Detected: Checking..." if guide.live_status_key else "Firmware Setting (Verify inside BIOS)"
-        )
-        self.live_lbl.setStyleSheet("color: #94A3B8; font-size: 12px; font-weight: 600;")
+        self.live_lbl = QLabel(self._live_text)
         footer.addWidget(self.live_lbl, 1)
 
         self.details_btn = QPushButton("Details ▾")
@@ -84,62 +91,80 @@ class BiosSettingCard(QFrame):
         self.details_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.details_btn.clicked.connect(self._toggle_details)
         footer.addWidget(self.details_btn)
-        root.addLayout(footer)
+        self._root_lay.addLayout(footer)
 
         # Collapsible Details Box
         self.details_box = QFrame()
-        self.details_box.setStyleSheet(
-            "background-color: #0B0F17; border: 1px solid #1E293B; border-radius: 6px;"
-        )
+        self.details_box.setObjectName("DetailsBox")
         d_lay = QVBoxLayout(self.details_box)
         d_lay.setContentsMargins(12, 10, 12, 10)
         d_lay.setSpacing(6)
 
-        what_lbl = QLabel(
-            f"<b style='color:#38BDF8;'>What it does:</b> "
-            f"<span style='color:#E2E8F0;'>{html.escape(guide.what_it_does)}</span>"
-        )
-        what_lbl.setTextFormat(Qt.TextFormat.RichText)
-        what_lbl.setWordWrap(True)
-        what_lbl.setStyleSheet("border: none; background: transparent; font-size: 12px;")
-        d_lay.addWidget(what_lbl)
+        self.what_lbl = QLabel()
+        self.what_lbl.setTextFormat(Qt.TextFormat.RichText)
+        self.what_lbl.setWordWrap(True)
+        self.what_lbl.setStyleSheet("border: none; background: transparent;")
+        d_lay.addWidget(self.what_lbl)
 
-        ex_lbl = QLabel(
-            f"<b style='color:#34D399;'>Example:</b> "
-            f"<span style='color:#CBD5E1;'>{html.escape(guide.example)}</span>"
-        )
-        ex_lbl.setTextFormat(Qt.TextFormat.RichText)
-        ex_lbl.setWordWrap(True)
-        ex_lbl.setStyleSheet("border: none; background: transparent; font-size: 12px;")
-        d_lay.addWidget(ex_lbl)
+        self.ex_lbl = QLabel()
+        self.ex_lbl.setTextFormat(Qt.TextFormat.RichText)
+        self.ex_lbl.setWordWrap(True)
+        self.ex_lbl.setStyleSheet("border: none; background: transparent;")
+        d_lay.addWidget(self.ex_lbl)
 
         self.path_lbl = QLabel()
         self.path_lbl.setTextFormat(Qt.TextFormat.RichText)
         self.path_lbl.setWordWrap(True)
-        self.path_lbl.setStyleSheet("border: none; background: transparent; font-size: 11.5px;")
+        self.path_lbl.setStyleSheet("border: none; background: transparent;")
         d_lay.addWidget(self.path_lbl)
-        self.set_brand("Generic")
 
         self.details_box.setVisible(False)
-        root.addWidget(self.details_box)
+        self._root_lay.addWidget(self.details_box)
+        self.apply_theme(get_active_theme())
+
+    def apply_theme(self, cfg: ThemeConfig | None = None) -> None:
+        t = cfg or get_active_theme()
+        m = density_metrics(t.density)
+        self._root_lay.setContentsMargins(m["card_h"], m["card_v"], m["card_h"], m["card_v"])
+        self._root_lay.setSpacing(m["card_gap"])
+        body_fg = mix_hex(t.text_muted, t.text_primary, 0.55)
+        self.what_lbl.setText(
+            f"<b style='color:{t.accent_secondary};'>What it does:</b> "
+            f"<span style='color:{t.text_primary};'>{html.escape(self.guide.what_it_does)}</span>"
+        )
+        self.ex_lbl.setText(
+            f"<b style='color:{status_color('safe', t)};'>Example:</b> "
+            f"<span style='color:{body_fg};'>{html.escape(self.guide.example)}</span>"
+        )
+        self.set_brand(self._brand, t)
+        self._refresh_live_style(t)
+
+    def _refresh_live_style(self, t: ThemeConfig) -> None:
+        col = status_color(self._live_kind, t)
+        self.live_lbl.setStyleSheet(
+            f"color: {col}; font-size: {max(10, t.font_size - 1)}px; font-weight: 600;"
+        )
 
     def _toggle_details(self) -> None:
         visible = not self.details_box.isVisible()
         self.details_box.setVisible(visible)
         self.details_btn.setText("Details ▴" if visible else "Details ▾")
 
-    def set_brand(self, brand: str) -> None:
+    def set_brand(self, brand: str, cfg: ThemeConfig | None = None) -> None:
+        t = cfg or get_active_theme()
         self._brand = brand
         path_txt = self.guide.vendor_paths.get(brand) or self.guide.vendor_paths.get("Generic", "")
         self.path_lbl.setText(
-            f"<b style='color:#FBBF24; font-family: \"Segoe UI\", sans-serif;'>"
+            f"<b style='color:{status_color('caution', t)}; font-family: \"{t.font_family}\", sans-serif;'>"
             f"Where to find it ({html.escape(brand)} BIOS):</b> "
-            f"<span style='color:#94A3B8; font-family: Consolas, monospace;'>{html.escape(path_txt)}</span>"
+            f"<span style='color:{t.text_muted}; font-family: Consolas, monospace;'>{html.escape(path_txt)}</span>"
         )
 
-    def set_live_status(self, text: str, color: str = "#94A3B8") -> None:
-        self.live_lbl.setText(f"Detected: {text}")
-        self.live_lbl.setStyleSheet(f"color: {color}; font-size: 12px; font-weight: 600;")
+    def set_live_status(self, text: str, kind: str = "muted") -> None:
+        self._live_text = f"Detected: {text}"
+        self._live_kind = kind
+        self.live_lbl.setText(self._live_text)
+        self._refresh_live_style(get_active_theme())
 
 
 class BiosPage(QScrollArea):
@@ -157,9 +182,10 @@ class BiosPage(QScrollArea):
         self.setWidgetResizable(True)
         container = QWidget()
         self.setWidget(container)
-        lay = QVBoxLayout(container)
-        lay.setContentsMargins(24, 20, 24, 24)
-        lay.setSpacing(14)
+        self._root_lay = QVBoxLayout(container)
+        self._root_lay.setContentsMargins(24, 20, 24, 24)
+        self._root_lay.setSpacing(14)
+        lay = self._root_lay
 
         # Firmware & Hardware Summary Banner
         banner = QFrame()
@@ -170,13 +196,12 @@ class BiosPage(QScrollArea):
 
         left = QVBoxLayout()
         self.board_title_lbl = QLabel("Detecting Motherboard & Firmware...")
-        self.board_title_lbl.setFont(QFont("Segoe UI", 14, QFont.Weight.Bold))
-        self.board_title_lbl.setStyleSheet("color: #00E5FF;")
+        self.board_title_lbl.setObjectName("HeroTitle")
         left.addWidget(self.board_title_lbl)
 
         self.board_sub_lbl = QLabel("Reading SMBIOS registry & UEFI state...")
         self.board_sub_lbl.setWordWrap(True)
-        self.board_sub_lbl.setStyleSheet("color: #CBD5E1; font-size: 12.5px;")
+        self.board_sub_lbl.setObjectName("SubText")
         left.addWidget(self.board_sub_lbl)
 
         self.badge_row = QHBoxLayout()
@@ -188,7 +213,7 @@ class BiosPage(QScrollArea):
             "Use the live readouts below to see what is already active and follow the exact menu path for your board."
         )
         note_lbl.setWordWrap(True)
-        note_lbl.setStyleSheet("color: #94A3B8; font-size: 12px;")
+        note_lbl.setObjectName("MutedText")
         left.addWidget(note_lbl)
         b_lay.addLayout(left, 1)
 
@@ -217,7 +242,8 @@ class BiosPage(QScrollArea):
         brand_row.addWidget(self.brand_combo)
 
         self.hotkey_lbl = QLabel("BIOS Key: Del, F2, or F10")
-        self.hotkey_lbl.setStyleSheet("color: #38BDF8; font-weight: 600; margin-left: 8px;")
+        self.hotkey_lbl.setObjectName("AccentText")
+        self.hotkey_lbl.setContentsMargins(8, 0, 0, 0)
         brand_row.addWidget(self.hotkey_lbl)
         brand_row.addStretch(1)
         lay.addLayout(brand_row)
@@ -241,6 +267,14 @@ class BiosPage(QScrollArea):
                     lay.addWidget(card)
 
         lay.addStretch(1)
+
+    def apply_theme(self, cfg: ThemeConfig | None = None) -> None:
+        t = cfg or get_active_theme()
+        m = density_metrics(t.density)
+        self._root_lay.setContentsMargins(m["page_h"], m["page_v"], m["page_h"], m["page_v"])
+        self._root_lay.setSpacing(m["page_gap"])
+        for card in self.cards.values():
+            card.apply_theme(t)
 
     def _on_brand_changed(self, brand: str) -> None:
         for card in self.cards.values():
@@ -278,29 +312,29 @@ class BiosPage(QScrollArea):
 
         # Update per-card live status lines
         if "bios_xmp_expo" in self.cards:
-            color = "#FBBF24" if info.ram_xmp_warning else ("#34D399" if info.ram_mhz > 0 else "#94A3B8")
-            self.cards["bios_xmp_expo"].set_live_status(info.ram_summary, color)
+            kind = "caution" if info.ram_xmp_warning else ("safe" if info.ram_mhz > 0 else "muted")
+            self.cards["bios_xmp_expo"].set_live_status(info.ram_summary, kind)
 
         if "bios_rebar_sam" in self.cards:
-            color = "#34D399" if rebar.status == "Enabled" else ("#F87171" if rebar.status == "Disabled" else "#94A3B8")
-            self.cards["bios_rebar_sam"].set_live_status(f"{rebar.status} — {rebar.detail}", color)
+            kind = "safe" if rebar.status == "Enabled" else ("danger" if rebar.status == "Disabled" else "muted")
+            self.cards["bios_rebar_sam"].set_live_status(f"{rebar.status} — {rebar.detail}", kind)
 
         if "bios_virtualization" in self.cards:
-            color = "#34D399" if info.virtualization_status == "Enabled" else "#94A3B8"
-            self.cards["bios_virtualization"].set_live_status(info.virtualization_status, color)
+            kind = "safe" if info.virtualization_status == "Enabled" else "muted"
+            self.cards["bios_virtualization"].set_live_status(info.virtualization_status, kind)
 
         if "bios_secure_boot" in self.cards:
-            color = "#34D399" if info.secure_boot == "Enabled" else ("#FBBF24" if info.secure_boot == "Disabled" else "#94A3B8")
-            self.cards["bios_secure_boot"].set_live_status(info.secure_boot, color)
+            kind = "safe" if info.secure_boot == "Enabled" else ("caution" if info.secure_boot == "Disabled" else "muted")
+            self.cards["bios_secure_boot"].set_live_status(info.secure_boot, kind)
 
         if "bios_tpm" in self.cards:
-            color = "#34D399" if "Ready" in info.tpm_status else "#94A3B8"
-            self.cards["bios_tpm"].set_live_status(info.tpm_status, color)
+            kind = "safe" if "Ready" in info.tpm_status else "muted"
+            self.cards["bios_tpm"].set_live_status(info.tpm_status, kind)
 
         if "bios_csm" in self.cards:
             if info.boot_mode == "UEFI":
-                self.cards["bios_csm"].set_live_status("UEFI Mode Active (CSM Disabled or Inactive)", "#34D399")
+                self.cards["bios_csm"].set_live_status("UEFI Mode Active (CSM Disabled or Inactive)", "safe")
             elif "Legacy" in info.boot_mode:
-                self.cards["bios_csm"].set_live_status("Legacy (CSM) Active — convert disk to GPT before disabling CSM!", "#FBBF24")
+                self.cards["bios_csm"].set_live_status("Legacy (CSM) Active — convert disk to GPT before disabling CSM!", "caution")
             else:
-                self.cards["bios_csm"].set_live_status("Unknown", "#94A3B8")
+                self.cards["bios_csm"].set_live_status("Unknown", "muted")

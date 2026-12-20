@@ -16,8 +16,9 @@ from PyQt6.QtWidgets import (
 )
 
 from core.network_tweaks import DNS_PRESETS, NetworkAdapter, NetworkManager
+from core.theme_manager import ThemeConfig
 from core.tweak_registry import TweakManager, TweakState
-from ui.theme import TweakCard, make_section_header
+from ui.theme import TweakCard, density_metrics, get_active_theme, make_section_header
 
 
 class NetworkPage(QScrollArea):
@@ -43,9 +44,10 @@ class NetworkPage(QScrollArea):
         self.setWidgetResizable(True)
         container = QWidget()
         self.setWidget(container)
-        lay = QVBoxLayout(container)
-        lay.setContentsMargins(24, 20, 24, 24)
-        lay.setSpacing(14)
+        self._root_lay = QVBoxLayout(container)
+        self._root_lay.setContentsMargins(24, 20, 24, 24)
+        self._root_lay.setSpacing(14)
+        lay = self._root_lay
 
         lay.addWidget(
             make_section_header(
@@ -63,7 +65,7 @@ class NetworkPage(QScrollArea):
         top_row = QHBoxLayout()
         self.nic_summary_lbl = QLabel("Detecting active network adapters...")
         self.nic_summary_lbl.setWordWrap(True)
-        self.nic_summary_lbl.setStyleSheet("color: #CBD5E1;")
+        self.nic_summary_lbl.setObjectName("SubText")
         top_row.addWidget(self.nic_summary_lbl, 1)
 
         ref_btn = QPushButton("Refresh Adapters")
@@ -131,6 +133,14 @@ class NetworkPage(QScrollArea):
 
         lay.addWidget(dns_card)
         lay.addStretch(1)
+
+    def apply_theme(self, cfg: ThemeConfig | None = None) -> None:
+        t = cfg or get_active_theme()
+        m = density_metrics(t.density)
+        self._root_lay.setContentsMargins(m["page_h"], m["page_v"], m["page_h"], m["page_v"])
+        self._root_lay.setSpacing(m["page_gap"])
+        for card in self.cards.values():
+            card.apply_theme(t)
 
     def update_adapters(self, adapters: list[NetworkAdapter]) -> None:
         self.adapter_combo.clear()

@@ -16,8 +16,9 @@ from PyQt6.QtWidgets import (
 )
 
 from core.gpu_module import GpuInfo, RebarStatus
+from core.theme_manager import ThemeConfig
 from core.tweak_registry import TweakManager, TweakState
-from ui.theme import TweakCard, make_badge, make_section_header
+from ui.theme import TweakCard, density_metrics, get_active_theme, make_badge, make_section_header
 
 
 class GpuPage(QScrollArea):
@@ -37,9 +38,10 @@ class GpuPage(QScrollArea):
         self.setWidgetResizable(True)
         container = QWidget()
         self.setWidget(container)
-        lay = QVBoxLayout(container)
-        lay.setContentsMargins(24, 20, 24, 24)
-        lay.setSpacing(14)
+        self._root_lay = QVBoxLayout(container)
+        self._root_lay.setContentsMargins(24, 20, 24, 24)
+        self._root_lay.setSpacing(14)
+        lay = self._root_lay
 
         # Detected GPU + ReBAR Banner
         banner = QFrame()
@@ -50,12 +52,11 @@ class GpuPage(QScrollArea):
 
         info_col = QVBoxLayout()
         self.gpu_title_lbl = QLabel("Detecting Graphics Adapter...")
-        self.gpu_title_lbl.setFont(QFont("Segoe UI", 14, QFont.Weight.Bold))
-        self.gpu_title_lbl.setStyleSheet("color: #00E5FF;")
+        self.gpu_title_lbl.setObjectName("HeroTitle")
         info_col.addWidget(self.gpu_title_lbl)
 
         self.gpu_sub_lbl = QLabel("Querying WMI / Display Registry...")
-        self.gpu_sub_lbl.setStyleSheet("color: #94A3B8;")
+        self.gpu_sub_lbl.setObjectName("MutedText")
         self.gpu_sub_lbl.setWordWrap(True)
         info_col.addWidget(self.gpu_sub_lbl)
         b_lay.addLayout(info_col, 1)
@@ -157,6 +158,14 @@ class GpuPage(QScrollArea):
         t_lay.addWidget(clean_btn)
         lay.addWidget(tools)
         return panel
+
+    def apply_theme(self, cfg: ThemeConfig | None = None) -> None:
+        t = cfg or get_active_theme()
+        m = density_metrics(t.density)
+        self._root_lay.setContentsMargins(m["page_h"], m["page_v"], m["page_h"], m["page_v"])
+        self._root_lay.setSpacing(m["page_gap"])
+        for card in self.cards.values():
+            card.apply_theme(t)
 
     def select_vendor_tab(self, vendor: str) -> None:
         is_amd = vendor == "AMD"

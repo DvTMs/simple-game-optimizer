@@ -44,8 +44,7 @@ class RestorePointDialog(QDialog):
         lay.setSpacing(12)
 
         title = QLabel("Create a Windows System Restore Point?")
-        title.setFont(QFont("Segoe UI", 14, QFont.Weight.Bold))
-        title.setStyleSheet("color: #00E5FF;")
+        title.setObjectName("HeroTitle")
         lay.addWidget(title)
 
         body = QLabel(
@@ -56,7 +55,7 @@ class RestorePointDialog(QDialog):
             "• A System Restore Point gives you an extra OS-level safety net."
         )
         body.setWordWrap(True)
-        body.setStyleSheet("color: #CBD5E1; line-height: 1.4;")
+        body.setObjectName("SubText")
         lay.addWidget(body)
 
         if not is_admin:
@@ -65,10 +64,7 @@ class RestorePointDialog(QDialog):
                 "a System Restore Point. You can skip and apply user-level tweaks, or restart as Admin."
             )
             warn.setWordWrap(True)
-            warn.setStyleSheet(
-                "color: #FBBF24; background-color: #451A03; border: 1px solid #D97706; "
-                "border-radius: 6px; padding: 10px;"
-            )
+            warn.setObjectName("WarnBox")
             lay.addWidget(warn)
 
         btns = QHBoxLayout()
@@ -114,8 +110,7 @@ class NvCleanstallDialog(QDialog):
         lay.setSpacing(12)
 
         title = QLabel("How to Perform a Bloat-Free NVIDIA Driver Install")
-        title.setFont(QFont("Segoe UI", 14, QFont.Weight.Bold))
-        title.setStyleSheet("color: #00E5FF;")
+        title.setObjectName("HeroTitle")
         lay.addWidget(title)
 
         guide = QPlainTextEdit()
@@ -209,7 +204,7 @@ class CustomGameDialog(QDialog):
             "No game files are touched."
         )
         note.setWordWrap(True)
-        note.setStyleSheet("color: #94A3B8; font-size: 11.5px;")
+        note.setObjectName("MutedText")
         lay.addWidget(note)
 
         btns = QHBoxLayout()

@@ -12,6 +12,7 @@ backups/*
 !backups/.gitkeep
 data/bios_checklist.json
 data/custom_games.json
+data/theme_settings.json
 *.tmp
 *.bak
 

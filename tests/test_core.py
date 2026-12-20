@@ -34,6 +34,15 @@ from core.system_backend import (
     serialize_reg_snapshot,
 )
 from core.system_tweaks import SystemTweaks
+from core.theme_manager import (
+    BUILTIN_PRESETS,
+    DEFAULT_THEME,
+    DEFAULT_THEME_NAME,
+    ThemeConfig,
+    ThemeManager,
+    hex_to_rgb,
+    mix_hex,
+)
 from core.tweak_registry import TweakManager
 
 
@@ -395,6 +404,166 @@ class TestGpuAndCleanupAndBooster(unittest.TestCase):
                 for brand in SUPPORTED_BRANDS:
                     self.assertIn(brand, g.vendor_paths, f"{g.id} missing path for {brand}")
                     self.assertTrue(g.vendor_paths[brand].strip())
+
+
+class TestThemeManagerAndQss(unittest.TestCase):
+    def test_builtin_presets_and_non_blue_default(self) -> None:
+        self.assertEqual(len(BUILTIN_PRESETS), 8)
+        names = [p.name for p in BUILTIN_PRESETS]
+        self.assertEqual(names[0], "Crimson Forge")
+        self.assertEqual(DEFAULT_THEME_NAME, "Crimson Forge")
+        self.assertEqual(DEFAULT_THEME.name, "Crimson Forge")
+        for expected in (
+            "Crimson Forge",
+            "Emerald Pulse",
+            "Amethyst Neon",
+            "Solar Amber",
+            "Sakura Rose",
+            "Monochrome Stealth",
+            "Cyber Lime",
+            "Arctic Cyan (Classic)",
+        ):
+            self.assertIn(expected, names)
+
+        # Verify Crimson Forge default accent is genuinely crimson/red, NOT blue/cyan
+        r, g, b = hex_to_rgb(DEFAULT_THEME.accent_primary)
+        self.assertGreater(r, b)
+        self.assertGreater(r, g)
+        self.assertNotIn(DEFAULT_THEME.accent_primary.upper(), ("#00E5FF", "#38BDF8", "#06B6D4"))
+
+    def test_theme_config_validation_and_clamping(self) -> None:
+        cfg = ThemeConfig.from_dict(
+            {
+                "name": "Clamped",
+                "accent_primary": "f43f5e",  # missing # and lowercase
+                "bg_canvas": "not-a-color",  # invalid -> fallback
+                "card_radius": 99,  # clamp to 18
+                "button_radius": -5,  # clamp to 0
+                "border_width": 10,  # clamp to 2
+                "accent_tint_pct": 150,  # clamp to 100
+                "font_size": 4,  # clamp to 11
+                "density": "UltraHuge",  # fallback to Comfortable
+                "font_family": "Comic Sans",  # fallback to Segoe UI
+                "toggle_style": "Triangle",  # fallback to Pill
+            }
+        )
+        self.assertEqual(cfg.accent_primary, "#F43F5E")
+        self.assertEqual(cfg.bg_canvas, DEFAULT_THEME.bg_canvas)
+        self.assertEqual(cfg.card_radius, 18)
+        self.assertEqual(cfg.button_radius, 0)
+        self.assertEqual(cfg.border_width, 2)
+        self.assertEqual(cfg.accent_tint_pct, 100)
+        self.assertEqual(cfg.font_size, 11)
+        self.assertEqual(cfg.density, "Comfortable")
+        self.assertEqual(cfg.font_family, "Segoe UI")
+        self.assertEqual(cfg.toggle_style, "Pill")
+        self.assertEqual(mix_hex("#000000", "#FFFFFF", 0.5), "#808080")
+
+    def test_persistence_custom_presets_reset_and_import_export(self) -> None:
+        with tempfile.TemporaryDirectory() as td:
+            data_dir = Path(td) / "data"
+            tm = ThemeManager(data_dir)
+            self.assertEqual(tm.get_active_theme().name, "Crimson Forge")
+            self.assertEqual(len(tm.get_all_presets()), 8)
+
+            # Switch preset + apply custom override
+            tm.select_preset("Emerald Pulse")
+            tm.update_current(
+                accent_primary="#22D3EE",
+                card_radius=14,
+                toggle_style="Rounded Square",
+                density="Compact",
+                font_family="Consolas",
+                font_size=14,
+            )
+
+            # Reload from disk
+            reloaded = ThemeManager(data_dir)
+            active = reloaded.get_active_theme()
+            self.assertEqual(reloaded.get_active_preset_name(), "Emerald Pulse")
+            self.assertEqual(active.accent_primary, "#22D3EE")
+            self.assertEqual(active.card_radius, 14)
+            self.assertEqual(active.toggle_style, "Rounded Square")
+            self.assertEqual(active.density, "Compact")
+            self.assertEqual(active.font_family, "Consolas")
+            self.assertEqual(active.font_size, 14)
+
+            # Cannot overwrite built-in preset
+            with self.assertRaises(ValueError):
+                reloaded.save_custom_preset("Crimson Forge")
+
+            # Save custom preset & confirm it shows up in get_all_presets
+            saved = reloaded.save_custom_preset("My Neon Setup")
+            self.assertTrue(saved.is_custom)
+            self.assertEqual(len(reloaded.get_all_presets()), 9)
+
+            # Modify custom preset, then reset restores saved custom preset values
+            reloaded.update_current(accent_primary="#FF0000")
+            reset_custom = reloaded.reset_current_preset()
+            self.assertEqual(reset_custom.accent_primary, "#22D3EE")
+
+            # Export and import into fresh ThemeManager
+            export_path = Path(td) / "exported_theme.json"
+            reloaded.export_theme(export_path)
+            self.assertTrue(export_path.exists())
+
+            fresh = ThemeManager(Path(td) / "fresh_data")
+            imported = fresh.import_theme(export_path, save_as_custom=True)
+            self.assertTrue(imported.is_custom)
+            self.assertEqual(imported.accent_primary, "#22D3EE")
+            self.assertEqual(len(fresh.get_all_presets()), 9)
+
+            # Delete custom preset falls back to Crimson Forge
+            self.assertFalse(reloaded.delete_custom_preset("Emerald Pulse"))
+            self.assertTrue(reloaded.delete_custom_preset("My Neon Setup"))
+            self.assertEqual(reloaded.get_active_preset_name(), "Crimson Forge")
+            self.assertEqual(reloaded.get_active_theme().accent_primary, DEFAULT_THEME.accent_primary)
+
+            # Reset built-in preset restores original values
+            reloaded.select_preset("Solar Amber")
+            reloaded.update_current(bg_canvas="#111111", border_width=0)
+            restored = reloaded.reset_current_preset()
+            self.assertEqual(restored.bg_canvas, "#100D09")
+            self.assertEqual(restored.border_width, 1)
+
+    def test_build_qss_and_live_theme_switch(self) -> None:
+        from ui.theme import DARK_QSS, build_qss, get_active_theme, set_active_theme
+
+        self.assertIn(DEFAULT_THEME.accent_primary, DARK_QSS)
+        for cyan in ("#00E5FF", "#38BDF8", "#06B6D4", "#0891B2"):
+            self.assertNotIn(cyan, DARK_QSS.upper())
+
+        with tempfile.TemporaryDirectory() as td:
+            tm = ThemeManager(td)
+            for name in ("Crimson Forge", "Emerald Pulse", "Amethyst Neon", "Solar Amber"):
+                cfg = tm.select_preset(name)
+                set_active_theme(cfg)
+                self.assertEqual(get_active_theme().name, name)
+                qss = build_qss(cfg)
+                self.assertIn(cfg.accent_primary, qss)
+                self.assertIn(cfg.bg_canvas, qss)
+                self.assertIn(f"border-radius: {cfg.card_radius}px", qss)
+                for cyan in ("#00E5FF", "#38BDF8", "#06B6D4", "#0891B2"):
+                    self.assertNotIn(cyan, qss.upper())
+
+            # Verify border_width=0 produces border: none and font/size applied
+            custom = tm.update_current(
+                border_width=0,
+                font_family="Consolas",
+                font_size=15,
+                density="Spacious",
+                card_radius=16,
+                button_radius=12,
+            )
+            qss_custom = build_qss(custom)
+            self.assertIn("border: none;", qss_custom)
+            self.assertIn('"Consolas"', qss_custom)
+            self.assertIn("font-size: 15px;", qss_custom)
+            self.assertIn("border-radius: 16px;", qss_custom)
+            self.assertIn("border-radius: 12px;", qss_custom)
+
+            # Reset module active theme back to default
+            set_active_theme(DEFAULT_THEME)
 
 
 if __name__ == "__main__":
