@@ -246,6 +246,12 @@ QLabel#WarnBannerText {{
     font-weight: 600;
 }}
 
+QFrame#TweakWarnBox {{
+    background-color: {warn_banner_bg};
+    border: 1px solid {warn_banner_border};
+    border-radius: {btn_r}px;
+}}
+
 QLabel#BrandTitle {{
     color: {t.accent_primary};
     font-size: {fs + 1}px;
@@ -808,6 +814,20 @@ class TweakCard(QFrame):
         self.desc_lbl.setObjectName("MutedText")
         self.desc_lbl.setWordWrap(True)
         self._root_lay.addWidget(self.desc_lbl)
+
+        # Optional inline warning callout
+        self.warn_box: QFrame | None = None
+        if item.warning:
+            self.warn_box = QFrame()
+            self.warn_box.setObjectName("TweakWarnBox")
+            w_lay = QHBoxLayout(self.warn_box)
+            w_lay.setContentsMargins(10, 8, 10, 8)
+            w_lbl = QLabel(f"⚠ Warning: {item.warning}")
+            w_lbl.setObjectName("WarnBannerText")
+            w_lbl.setWordWrap(True)
+            w_lbl.setStyleSheet("border: none; background: transparent;")
+            w_lay.addWidget(w_lbl, 1)
+            self._root_lay.addWidget(self.warn_box)
 
         # Bottom live status + technical details toggle
         footer = QHBoxLayout()

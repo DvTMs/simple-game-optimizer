@@ -191,9 +191,15 @@ class TestSystemAndNetworkTweaks(unittest.TestCase):
             results = self.manager.apply_all_safe()
         self.assertTrue(all(r.ok for _, r in results))
 
-        # Caution tweaks (VBS, HAGS) must NOT be applied by apply_all_safe
+        # Caution tweaks (VBS, HAGS, NIC Power Saving) must NOT be applied by apply_all_safe
         self.assertFalse(self.manager.refresh_tweak("disable_core_isolation_vbs").enabled)
         self.assertFalse(self.manager.refresh_tweak("hags_toggle").enabled)
+        self.assertFalse(self.manager.refresh_tweak("disable_nic_power_saving").enabled)
+        nic_item = self.manager.get("disable_nic_power_saving")
+        self.assertIsNotNone(nic_item)
+        self.assertEqual(nic_item.risk, "Caution")
+        self.assertIn("Wi-Fi", nic_item.warning)
+        self.assertIn("Ethernet", nic_item.warning)
 
         # Verify Safe tweaks actually applied
         self.assertTrue(self.manager.refresh_tweak("win32_priority_separation").enabled)

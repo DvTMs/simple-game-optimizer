@@ -44,6 +44,7 @@ class TweakItem:
     gpu_vendor: str | None = None  # "NVIDIA" | "AMD" | None
     what_it_does: str = ""
     example: str = ""
+    warning: str = ""
 
 
 class TweakManager:

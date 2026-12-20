@@ -423,6 +423,19 @@ class MainWindow(QMainWindow):
 
     def _on_tweak_toggle(self, tweak_id: str, target_enabled: bool, option: object) -> None:
         card = self._find_card(tweak_id)
+        item = self.tweak_manager.get(tweak_id)
+        if target_enabled and item and item.warning:
+            ans = QMessageBox.warning(
+                self,
+                "Warning — Proceed with Caution",
+                f"Warning: {item.warning}\n\nAre you sure you want to enable '{item.name}'?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No,
+            )
+            if ans != QMessageBox.StandardButton.Yes:
+                self._refresh_tweak_states_only()
+                return
+
         if target_enabled and not self._ensure_restore_point_prompt():
             self._refresh_tweak_states_only()
             return
